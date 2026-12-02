@@ -702,13 +702,20 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
         var refresh = RefreshInfo.None;
         if (_refreshEnabled && loader is "tsx" or "jsx")
         {
-            refresh = ReactRefresh.Analyze(code);
-            if (refresh.Components.Count > 0)
+            // A relative URL, so it resolves to /_nite/refresh.js under any PathBase.
+            var relative = _project.RelativeToClientRoot(file);
+            var runtimeUrl = string.Concat(Enumerable.Repeat("../", relative.Count(c => c == '/') + 1)) + "refresh.js";
+            if (_project.Config.Experimental.FastRefresh && RefreshTransform.Apply(code, source, relative, runtimeUrl) is { } transformed)
             {
-                // A relative URL, so it resolves to /_nite/refresh.js under any PathBase.
-                var relative = _project.RelativeToClientRoot(file);
-                var runtimeUrl = string.Concat(Enumerable.Repeat("../", relative.Count(c => c == '/') + 1)) + "refresh.js";
-                code = ReactRefresh.Append(code, ReactRefresh.Footer(refresh, relative, runtimeUrl));
+                (code, refresh) = transformed;
+            }
+            else
+            {
+                refresh = ReactRefresh.Analyze(code);
+                if (refresh.Components.Count > 0)
+                {
+                    code = ReactRefresh.Append(code, ReactRefresh.Footer(refresh, relative, runtimeUrl));
+                }
             }
         }
 
