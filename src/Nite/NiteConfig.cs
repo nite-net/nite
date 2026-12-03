@@ -95,6 +95,11 @@ public sealed class NiteConfig
     /// <summary>Test settings for <c>nite test</c>, which runs Vitest.</summary>
     public NiteTestConfig Test { get; init; } = new();
 
+    /// <summary>
+    /// Opt-in features outside the semver promise: they can change or go away in a minor release.
+    /// </summary>
+    public NiteExperimentalConfig Experimental { get; init; } = new();
+
     public Dictionary<string, string> Dependencies { get; init; } = [];
 
     /// <summary>Installed for editor tooling (such as <c>@types/react</c>) but never bundled.</summary>
@@ -211,4 +216,15 @@ public sealed class LessOptions
     public bool JavascriptEnabled { get; init; }
     public Dictionary<string, string> GlobalVars { get; init; } = [];
     public Dictionary<string, string> ModifyVars { get; init; } = [];
+}
+
+/// <summary>The <c>experimental</c> section of nite.json. Each feature here is opt-in and may change or be removed in a minor release.</summary>
+public sealed class NiteExperimentalConfig
+{
+    /// <summary>
+    /// Fast Refresh with a port of React's own Babel transform (run on esbuild's output) instead of
+    /// the default pattern matching: custom hooks, higher-order components and styled components
+    /// keep state too. Only applies when <see cref="NiteConfig.FastRefresh"/> is on.
+    /// </summary>
+    public bool FastRefresh { get; init; }
 }

@@ -12,6 +12,11 @@ export function sign(type, hookSignature) {
   RefreshRuntime.setSignature(type, hookSignature, false);
 }
 
+// The signature function React's Babel transform calls $RefreshSig$ (experimental.fastRefresh).
+export function sig() {
+  return RefreshRuntime.createSignatureFunctionForTransform();
+}
+
 let pending;
 
 // Several modules can update at once; refresh React once after they have all re-run.
