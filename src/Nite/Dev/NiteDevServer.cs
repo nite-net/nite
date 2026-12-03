@@ -700,12 +700,15 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
 
         var code = result.Code;
         var refresh = RefreshInfo.None;
-        if (_refreshEnabled && loader is "tsx" or "jsx")
+        // The AST transform also signs hooks in .ts and .js files, as Vite does, so a custom hook
+        // that changes its hooks remounts the components using it.
+        var experimental = _project.Config.Experimental.FastRefresh;
+        if (_refreshEnabled && (loader is "tsx" or "jsx" || experimental && loader is "ts" or "js"))
         {
             // A relative URL, so it resolves to /_nite/refresh.js under any PathBase.
             var relative = _project.RelativeToClientRoot(file);
             var runtimeUrl = string.Concat(Enumerable.Repeat("../", relative.Count(c => c == '/') + 1)) + "refresh.js";
-            if (_project.Config.Experimental.FastRefresh && RefreshTransform.Apply(code, source, relative, runtimeUrl) is { } transformed)
+            if (experimental && RefreshTransform.Apply(code, source, relative, runtimeUrl) is { } transformed)
             {
                 (code, refresh) = transformed;
             }

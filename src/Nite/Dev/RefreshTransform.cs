@@ -23,7 +23,8 @@ namespace Nite.Dev;
 /// </remarks>
 internal static class RefreshTransform
 {
-    private static readonly Parser Parser = new(new ParserOptions { EcmaVersion = EcmaVersion.Latest, Tolerant = false });
+    // A Parser holds state while it parses, and modules compile in parallel: one per call.
+    private static readonly ParserOptions ParserOptions = new() { EcmaVersion = EcmaVersion.Latest };
 
     // The hooks React itself provides; any other use* call is a custom hook whose own signature
     // is folded into the caller's.
@@ -54,9 +55,9 @@ internal static class RefreshTransform
         Module module;
         try
         {
-            module = Parser.ParseModule(code);
+            module = new Parser(ParserOptions).ParseModule(code);
         }
-        catch (ParseErrorException)
+        catch (Exception ex) when (ex is ParseErrorException or ArgumentException or InvalidOperationException)
         {
             return null;
         }

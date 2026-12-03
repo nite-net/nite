@@ -265,6 +265,19 @@ public class RefreshTransformTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Transforms_modules_in_parallel()
+    {
+        // The dev server compiles modules concurrently at startup; a shared parser broke that.
+        const string source = "import { useState } from \"react\";\nexport function A() { const [a] = useState(0); return <b>{a}</b>; }\n";
+        var compiled = await CompileAsync(source);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 64).Select(i =>
+            Task.Run(() => RefreshTransform.Apply(compiled, source, $"m{i}.tsx", "refresh-runtime"))));
+
+        Assert.All(results, r => Assert.True(r!.Value.Info.IsBoundary));
+    }
+
+    [Fact]
     public async Task A_module_without_components_is_left_alone()
     {
         var compiled = await CompileAsync("export const add = (a: number, b: number) => a + b;", "math.ts");

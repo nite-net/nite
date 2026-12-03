@@ -169,6 +169,9 @@ assets (`import logo from "./logo.svg"` gives a URL), as with Vite.
     "postCss": true,
     "preprocessorOptions": { "scss": { "additionalData": "" }, "less": {} }
   },
+  "experimental": {                // opt-in, may change or go away in a minor release
+    "fastRefresh": false            // React's own refresh transform instead of the heuristic (below)
+  },
   "dependencies": { "react": "^19.3.1", "react-dom": "^19.3.1" },
   "devDependencies": { "@types/react": "^19.2.0", "@types/react-dom": "^19.2.0" }
 }
@@ -514,6 +517,10 @@ NiteFx is intentionally smaller than Vite. Things it does not do (yet, or ever):
   hook calls; if a *custom* hook changes its internal hook order, save again or reload. Class
   components and higher-order components other than `memo`/`forwardRef` refresh by propagating to
   their importers.
+  The experimental `"experimental": { "fastRefresh": true }` replaces the heuristic with a port of
+  React's own transform (`react-refresh/babel`), run on esbuild's output with the JavaScript
+  parser NiteFx already ships: higher-order components, styled components and custom hooks (in
+  the same file or another) refresh as they do under Vite. `bench/refresh` compares the two.
 - **No SSR of islands.** Islands render on the client; use the fallback content for the
   server-side picture.
 - **Registry packages only**: no git, `file:` or `npm:` alias dependencies. Optional dependencies
