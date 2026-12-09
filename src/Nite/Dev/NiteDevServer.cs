@@ -605,10 +605,11 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
             ? _project.RelativeToClientRoot(full)
             : fallback;
 
-    private static (long, long) Stamp(string file)
+    /// <summary>A file's write time and length; (0, -1) once it is gone.</summary>
+    private static (long Ticks, long Length) Stamp(string file)
     {
         var info = new FileInfo(file);
-        return (info.LastWriteTimeUtc.Ticks, info.Length);
+        return info.Exists ? (info.LastWriteTimeUtc.Ticks, info.Length) : (0, -1);
     }
 
     [GeneratedRegex("""^\s+(?:"(?<quoted>(?:[^"\\]|\\.)*)"|(?<name>[A-Za-z_$][\w$]*)):\s*"(?<value>(?:[^"\\]|\\.)*)",?\s*$""", RegexOptions.Multiline)]
@@ -622,21 +623,70 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
     /// the specifiers esbuild printed; <see cref="ServedSpecifier"/> rewrites them per request so
     /// hot-update timestamps are always current.
     /// </summary>
-    private async Task<CachedModule> CompileAsync(string file)
+    /// <param name="changed">
+    /// The file just changed on disk, so an empty read may be an editor's save caught between
+    /// truncating the file and writing it (see <see cref="ReadSourceAsync"/>).
+    /// </param>
+    private async Task<CachedModule> CompileAsync(string file, bool changed = false)
     {
-        var info = new FileInfo(file);
-        var stamp = (info.LastWriteTimeUtc.Ticks, info.Length);
+        var stamp = Stamp(file);
         if (_modules.TryGetValue(file, out var cached) && cached.Stamp == stamp)
         {
             CountCompile("module", hit: true);
             return cached;
         }
-        return await TraceCompileAsync("module", file, () => CompileUncachedAsync(file, stamp));
+        return await TraceCompileAsync("module", file, () => CompileUncachedAsync(file, stamp, changed));
     }
 
-    private async Task<CachedModule> CompileUncachedAsync(string file, (long Ticks, long Length) stamp)
+    /// <summary>
+    /// Reads a source file and returns the stamp (write time and length) that goes with what was
+    /// read. Two races with an editor's save are handled here:
+    /// <list type="bullet">
+    /// <item>The file changed while it was being read: read it again, so the cache never keeps
+    /// one version's code under another version's stamp.</item>
+    /// <item>With <paramref name="waitIfEmpty"/>, the file is empty: most editors and tools save by
+    /// truncating the file and then writing it, and a writer that is paused in between (a busy
+    /// machine) leaves an empty file on disk for longer than the change delay. An empty module
+    /// compiles without errors and has no exports, so its importers fail and the page reloads.
+    /// Wait up to <paramref name="pollCount"/> × <paramref name="pollMilliseconds"/> for the
+    /// write to land, as Vite does (readModifiedFile in its HMR); a file that stays empty is
+    /// taken as empty.</item>
+    /// </list>
+    /// </summary>
+    internal static async Task<(string Source, (long Ticks, long Length) Stamp)> ReadSourceAsync(
+        string file, (long Ticks, long Length) stamp, bool waitIfEmpty, int pollMilliseconds = 10, int pollCount = 10)
     {
-        var source = await File.ReadAllTextAsync(file);
+        for (var attempt = 0; ; attempt++)
+        {
+            var source = await File.ReadAllTextAsync(file);
+            var after = Stamp(file);
+            if (after != stamp && attempt < 3)
+            {
+                stamp = after;
+                continue;
+            }
+            if (source.Length == 0 && waitIfEmpty)
+            {
+                waitIfEmpty = false;
+                for (var i = 0; i < pollCount && Stamp(file) == after; i++)
+                {
+                    await Task.Delay(pollMilliseconds);
+                }
+                if (Stamp(file) is var written && written != after && File.Exists(file))
+                {
+                    stamp = written;
+                    continue;
+                }
+            }
+            // If the file kept changing, this is the stamp from before the last read, so the next
+            // request sees a different stamp and compiles again.
+            return (source, stamp);
+        }
+    }
+
+    private async Task<CachedModule> CompileUncachedAsync(string file, (long Ticks, long Length) stamp, bool changed)
+    {
+        (var source, stamp) = await ReadSourceAsync(file, stamp, waitIfEmpty: changed);
         var extension = Path.GetExtension(file).ToLowerInvariant();
         var loader = extension switch
         {
@@ -1219,7 +1269,7 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
 
             try
             {
-                await CompileAsync(path);
+                await CompileAsync(path, changed: true);
             }
             catch (EsbuildException ex)
             {
