@@ -162,6 +162,7 @@ assets (`import logo from "./logo.svg"` gives a URL), as with Vite.
   "renderer": "react",             // island renderer, or a module exporting mount(el, Component, props)
   "jsxImportSource": "react",      // "preact" works too, with a custom renderer
   "fastRefresh": true,             // installs react-refresh as a dev dependency when React is used
+  "changeDelay": 60,               // ms to wait after a source change before compiling (see below)
   "envPrefix": ["NITE_PUBLIC_"],   // env vars with these prefixes reach client code (see below)
   "jsxInJs": false,                // allow JSX in .js files (Create React App style)
   "target": "es2022",              // plus Vite's default browsers, so CSS is lowered for them too
@@ -180,6 +181,11 @@ assets (`import logo from "./logo.svg"` gives a URL), as with Vite.
 Use `nite add` / `nite rm` rather than editing by hand (comments in the file are kept), or edit
 `dependencies` while the app is running and NiteFx installs, re-bundles and reloads the page.
 Commit `nite.lock.json`.
+
+`changeDelay` trades speed for safety: the dev server compiles a changed file once it has been
+quiet that long. Editors that save in one write (most do) are fine much lower; with 15 the median
+save-to-screen time halves. If your editor or a tool writes files in chunks further apart than the
+delay, the half-written file briefly shows the error overlay.
 
 ### Install scripts
 
@@ -343,7 +349,7 @@ Next.js, Remix and Astro apps have their own servers and are out of scope.
 
 | You edit | What happens |
 |---|---|
-| A React component | Fast Refresh: updated in place, state kept (about 50 to 150 ms). |
+| A React component | Fast Refresh: updated in place, state kept (about 100 to 200 ms). |
 | A helper module (`format.ts`) | The components that use it refresh; state kept. |
 | CSS, Sass, Less | Swapped in place; so is every stylesheet that imports the file. |
 | A CSS module | The components using it refresh; state kept. |
@@ -563,20 +569,11 @@ variables; `NITE_ESBUILD_PATH` points to an esbuild binary you supply (it must b
 and `NITE_SASS_PATH` to a `dart-sass` folder (from Dart Sass's standalone release) to use instead
 of downloading one.
 
-## Code signing policy
+## Privacy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
-Only binaries built from this repository by its release workflow are signed.
-
-- Committers and reviewers: [Tim McQueen](https://github.com/tmcqueen)
-- Approvers: [Tim McQueen](https://github.com/tmcqueen)
-
-Read the full [Code signing policy](https://nitefx.dev/docs/code-signing.html) and the
-[Privacy policy](https://nitefx.dev/docs/privacy.html). NiteFx collects no information,
-and it transfers data to other networked systems only when you ask it to, such as installing
-packages from the npm registry.
+NiteFx collects no information, and it transfers data to other networked systems only when you
+ask it to, such as installing packages from the npm registry. See the
+[Privacy policy](https://nitefx.dev/docs/privacy.html).
 
 ## License
 
