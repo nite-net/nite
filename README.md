@@ -162,12 +162,16 @@ assets (`import logo from "./logo.svg"` gives a URL), as with Vite.
   "renderer": "react",             // island renderer, or a module exporting mount(el, Component, props)
   "jsxImportSource": "react",      // "preact" works too, with a custom renderer
   "fastRefresh": true,             // installs react-refresh as a dev dependency when React is used
+  "changeDelay": 60,               // ms to wait after a source change before compiling (see below)
   "envPrefix": ["NITE_PUBLIC_"],   // env vars with these prefixes reach client code (see below)
   "jsxInJs": false,                // allow JSX in .js files (Create React App style)
   "target": "es2022",              // plus Vite's default browsers, so CSS is lowered for them too
   "css": {                         // see Stylesheets
     "postCss": true,
     "preprocessorOptions": { "scss": { "additionalData": "" }, "less": {} }
+  },
+  "experimental": {                // opt-in, may change or go away in a minor release
+    "fastRefresh": false            // React's own refresh transform instead of the heuristic (below)
   },
   "dependencies": { "react": "^19.3.1", "react-dom": "^19.3.1" },
   "devDependencies": { "@types/react": "^19.2.0", "@types/react-dom": "^19.2.0" }
@@ -177,6 +181,11 @@ assets (`import logo from "./logo.svg"` gives a URL), as with Vite.
 Use `nite add` / `nite rm` rather than editing by hand (comments in the file are kept), or edit
 `dependencies` while the app is running and NiteFx installs, re-bundles and reloads the page.
 Commit `nite.lock.json`.
+
+`changeDelay` trades speed for safety: the dev server compiles a changed file once it has been
+quiet that long. Editors that save in one write (most do) are fine much lower; with 15 the median
+save-to-screen time halves. If your editor or a tool writes files in chunks further apart than the
+delay, the half-written file briefly shows the error overlay.
 
 ### Install scripts
 
@@ -514,6 +523,10 @@ NiteFx is intentionally smaller than Vite. Things it does not do (yet, or ever):
   hook calls; if a *custom* hook changes its internal hook order, save again or reload. Class
   components and higher-order components other than `memo`/`forwardRef` refresh by propagating to
   their importers.
+  The experimental `"experimental": { "fastRefresh": true }` replaces the heuristic with a port of
+  React's own transform (`react-refresh/babel`), run on esbuild's output with the JavaScript
+  parser NiteFx already ships: higher-order components, styled components and custom hooks (in
+  the same file or another) refresh as they do under Vite. `bench/refresh` compares the two.
 - **No SSR of islands.** Islands render on the client; use the fallback content for the
   server-side picture.
 - **Registry packages only**: no git, `file:` or `npm:` alias dependencies. Optional dependencies
@@ -556,20 +569,11 @@ variables; `NITE_ESBUILD_PATH` points to an esbuild binary you supply (it must b
 and `NITE_SASS_PATH` to a `dart-sass` folder (from Dart Sass's standalone release) to use instead
 of downloading one.
 
-## Code signing policy
+## Privacy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
-Only binaries built from this repository by its release workflow are signed.
-
-- Committers and reviewers: [Tim McQueen](https://github.com/tmcqueen)
-- Approvers: [Tim McQueen](https://github.com/tmcqueen)
-
-Read the full [Code signing policy](https://nitefx.dev/docs/code-signing.html) and the
-[Privacy policy](https://nitefx.dev/docs/privacy.html). NiteFx collects no information,
-and it transfers data to other networked systems only when you ask it to, such as installing
-packages from the npm registry.
+NiteFx collects no information, and it transfers data to other networked systems only when you
+ask it to, such as installing packages from the npm registry. See the
+[Privacy policy](https://nitefx.dev/docs/privacy.html).
 
 ## License
 
