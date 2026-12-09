@@ -343,7 +343,7 @@ Next.js, Remix and Astro apps have their own servers and are out of scope.
 
 | You edit | What happens |
 |---|---|
-| A React component | Fast Refresh: updated in place, state kept (about 100 to 200 ms). |
+| A React component | Fast Refresh: updated in place, state kept (about 50 to 150 ms). |
 | A helper module (`format.ts`) | The components that use it refresh; state kept. |
 | CSS, Sass, Less | Swapped in place; so is every stylesheet that imports the file. |
 | A CSS module | The components using it refresh; state kept. |

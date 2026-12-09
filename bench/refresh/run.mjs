@@ -71,9 +71,49 @@ async function measure(app) {
     latencies.push(performance.now() - started);
     await sleep(100);
   }
+
+  // Editors that save in steps (truncate, then write; or write in chunks): the first write lands
+  // a broken half file, the rest follows a little later. A settle wait shorter than that gap
+  // compiles the half file; count the errors and reloads it causes.
+  const split = await splitWrites(page, app);
   await page.close();
 
-  return { outcomes, latency: summarize(latencies), memory: app.memory() };
+  return { outcomes, latency: summarize(latencies), split, memory: app.memory() };
+}
+
+async function splitWrites(page, app) {
+  const gaps = [5, 10, 20, 40];
+  const result = {};
+  for (const gap of gaps) {
+    await page.goto(app.url);
+    await page.waitForSelector("#label");
+    await page.evaluate(() => (window.__benchMarker = true));
+    let errors = 0;
+    const onError = () => errors++;
+    const onConsole = (message) => message.type() === "error" && errors++;
+    page.on("pageerror", onError);
+    page.on("console", onConsole);
+    let reloads = 0;
+    for (let i = 0; i < 10; i++) {
+      const text = plain(`s${gap}-${i}`);
+      writeFiles(app.client, { "Subject.tsx": text.slice(0, Math.floor(text.length / 2)) });
+      await sleep(gap);
+      writeFiles(app.client, { "Subject.tsx": text });
+      await page.waitForFunction((t) => document.querySelector("#label")?.textContent === t, `s${gap}-${i}`, {
+        timeout: 15000,
+      });
+      await sleep(300);
+      const marked = await retry(() => page.evaluate(() => window.__benchMarker === true));
+      if (!marked) {
+        reloads++;
+        await page.evaluate(() => (window.__benchMarker = true));
+      }
+    }
+    page.off("pageerror", onError);
+    page.off("console", onConsole);
+    result[`${gap}ms`] = { reloads, errors };
+  }
+  return result;
 }
 
 async function runScenario(page, app, scenario) {
@@ -314,6 +354,20 @@ function format(all) {
     lines.push(
       `| ${name} | ${latency.median} | ${latency.p95} | ${latency.worst} | ${memory?.rssMiB ?? "?"} | ${memory?.peakMiB ?? "?"} |`,
     );
+  }
+  const gaps = Object.keys(Object.values(all)[0]?.split ?? {});
+  if (gaps.length > 0) {
+    lines.push(
+      "",
+      "Saves written in two steps, 10 per gap (reloads / console errors):",
+      "",
+      `| Engine | ${gaps.join(" | ")} |`,
+      `|---|${gaps.map(() => "---").join("|")}|`,
+    );
+    for (const name of names) {
+      const split = all[name].split;
+      lines.push(`| ${name} | ${gaps.map((g) => `${split[g].reloads} / ${split[g].errors}`).join(" | ")} |`);
+    }
   }
   return lines.join("\n") + "\n";
 }

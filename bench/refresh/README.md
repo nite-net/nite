@@ -75,6 +75,21 @@ because esbuild gives it a name.
 | vite | 300 | 33 | 45 | 45 | 142 |
 
 `ast` adds no measurable latency and its memory is within run-to-run noise of `regex`, so it
-passes all three parts of the bar. NiteFx's 100 ms is mostly the dev server waiting 60 ms after a
-file change for more changes before it compiles; that wait, not the refresh transform, is the gap
-to Vite.
+passes all three parts of the bar.
+
+## The settle wait, 9 December 2026
+
+Most of NiteFx's save-to-screen time was the dev server waiting 60 ms after the last file change
+before compiling, so that a save written in several steps compiles once. The bench now also
+writes each save in two steps (half the file, then all of it, 5 to 40 ms apart, 10 saves per
+gap) and counts reloads and console errors.
+
+| Wait | median ms | p95 ms | two-step saves: reloads / errors | scenario outcomes |
+|---|---|---|---|---|
+| 60 ms | 100 | 102 | 0 / 0 at every gap | as above |
+| 30 ms | 66 | 69 | 0 / 0 at every gap | unchanged |
+| 15 ms | 50 | 54 | 0 / 0 at every gap | unchanged (also with 300 components) |
+
+Even a gap longer than the wait caused no reload or console error: the half file fails to
+compile, the dev server keeps the last good module, and the full write that follows updates the
+page. The wait is now 15 ms (`NiteDevServer.SettleMilliseconds`).
