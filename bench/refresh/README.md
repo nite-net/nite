@@ -77,19 +77,20 @@ because esbuild gives it a name.
 `ast` adds no measurable latency and its memory is within run-to-run noise of `regex`, so it
 passes all three parts of the bar.
 
-## The settle wait, 9 December 2026
+## The change delay, 9 December 2026
 
-Most of NiteFx's save-to-screen time was the dev server waiting 60 ms after the last file change
-before compiling, so that a save written in several steps compiles once. The bench now also
-writes each save in two steps (half the file, then all of it, 5 to 40 ms apart, 10 saves per
-gap) and counts reloads and console errors.
+Most of NiteFx's save-to-screen time is the dev server waiting after the last file change before
+compiling (`changeDelay` in nite.json), so that a save written in several steps compiles once.
+The bench also writes each save in two steps (half the file, then all of it, 1 to 40 ms apart, 10
+saves per gap) and counts reloads, console errors and error overlays shown.
 
-| Wait | median ms | p95 ms | two-step saves: reloads / errors | scenario outcomes |
-|---|---|---|---|---|
-| 60 ms | 100 | 102 | 0 / 0 at every gap | as above |
-| 30 ms | 66 | 69 | 0 / 0 at every gap | unchanged |
-| 15 ms | 50 | 54 | 0 / 0 at every gap | unchanged (also with 300 components) |
+| Delay | median ms | Error overlays flashed (of 10) at gaps of 1–5 / 10 / 20 / 40 ms |
+|---|---|---|
+| 60 (default) | 100 | 0 / 0 / 0 / 0 |
+| 30 | 66 | 0 / 0 / 0 / 10 |
+| 15 | 50 | 0 / 0 / 10 / 10 |
+| 5 | 33 | 0 / 10 / 10 / 10 |
 
-Even a gap longer than the wait caused no reload or console error: the half file fails to
-compile, the dev server keeps the last good module, and the full write that follows updates the
-page. The wait is now 15 ms (`NiteDevServer.SettleMilliseconds`).
+At every delay the 17 scenarios behave the same, and the overlay always clears itself when the
+second write lands. Whenever the gap between writes is longer than the delay, the half file shows
+the overlay briefly. 60 ms stays the default; projects whose editors save in one write can lower it.

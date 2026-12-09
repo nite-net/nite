@@ -12,6 +12,16 @@ public class NiteConfigFileTests : IDisposable
     public void Dispose() => _directory.Delete(recursive: true);
 
     [Fact]
+    public void The_change_delay_defaults_to_60_ms_and_can_be_set()
+    {
+        File.WriteAllText(ConfigPath, "{}");
+        Assert.Equal(60, NiteConfig.Load(_directory.FullName).ChangeDelay);
+
+        File.WriteAllText(ConfigPath, """{ "changeDelay": 15 }""");
+        Assert.Equal(15, NiteConfig.Load(_directory.FullName).ChangeDelay);
+    }
+
+    [Fact]
     public void Adds_a_dependency_and_keeps_comments_elsewhere()
     {
         File.WriteAllText(ConfigPath, """

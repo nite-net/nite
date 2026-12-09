@@ -82,15 +82,30 @@ async function measure(app) {
 }
 
 async function splitWrites(page, app) {
-  const gaps = [5, 10, 20, 40];
+  const gaps = [1, 2, 5, 10, 20, 40];
   const result = {};
   for (const gap of gaps) {
     await page.goto(app.url);
     await page.waitForSelector("#label");
-    await page.evaluate(() => (window.__benchMarker = true));
+    await page.evaluate(() => {
+      window.__benchMarker = true;
+      window.__overlays = 0;
+      new MutationObserver((records) => {
+        for (const r of records)
+          for (const n of r.addedNodes) if (n.nodeName === "NITE-ERROR-OVERLAY") window.__overlays++;
+      }).observe(document.documentElement, { childList: true });
+    });
     let errors = 0;
-    const onError = () => errors++;
-    const onConsole = (message) => message.type() === "error" && errors++;
+    const onError = (e) => {
+      errors++;
+      console.log(`    [${gap}ms] pageerror: ${e.message ?? e}`);
+    };
+    const onConsole = (m) => {
+      if (m.type() === "error") {
+        errors++;
+        console.log(`    [${gap}ms] console: ${m.text()}`);
+      }
+    };
     page.on("pageerror", onError);
     page.on("console", onConsole);
     let reloads = 0;
@@ -111,7 +126,9 @@ async function splitWrites(page, app) {
     }
     page.off("pageerror", onError);
     page.off("console", onConsole);
-    result[`${gap}ms`] = { reloads, errors };
+    const overlays = await page.evaluate(() => window.__overlays ?? 0);
+    const stuck = await page.evaluate(() => !!document.querySelector("nite-error-overlay"));
+    result[`${gap}ms`] = { reloads, errors, overlays, stuck };
   }
   return result;
 }
@@ -183,6 +200,7 @@ async function startNite(mode, port) {
         dependencies: { react: "^19.2.0", "react-dom": "^19.2.0" },
         devDependencies: { "@types/react": "^19.2.0", "@types/react-dom": "^19.2.0" },
         experimental: { fastRefresh: mode === "ast" },
+        ...(args["change-delay"] ? { changeDelay: Number(args["change-delay"]) } : {}),
       },
       null,
       2,
@@ -359,14 +377,16 @@ function format(all) {
   if (gaps.length > 0) {
     lines.push(
       "",
-      "Saves written in two steps, 10 per gap (reloads / console errors):",
+      "Saves written in two steps, 10 per gap (reloads / console errors / error overlays shown):",
       "",
       `| Engine | ${gaps.join(" | ")} |`,
       `|---|${gaps.map(() => "---").join("|")}|`,
     );
     for (const name of names) {
       const split = all[name].split;
-      lines.push(`| ${name} | ${gaps.map((g) => `${split[g].reloads} / ${split[g].errors}`).join(" | ")} |`);
+      lines.push(
+        `| ${name} | ${gaps.map((g) => `${split[g].reloads} / ${split[g].errors} / ${split[g].overlays}${split[g].stuck ? " stuck" : ""}`).join(" | ")} |`,
+      );
     }
   }
   return lines.join("\n") + "\n";

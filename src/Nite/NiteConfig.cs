@@ -63,6 +63,14 @@ public sealed class NiteConfig
     public bool FastRefresh { get; init; } = true;
 
     /// <summary>
+    /// Milliseconds the dev server waits after the last change to a source file before compiling,
+    /// so a save an editor writes in several steps compiles once. Lower is faster; below the gap
+    /// between an editor's writes, the half-written file briefly shows the error overlay.
+    /// Default 60.
+    /// </summary>
+    public int ChangeDelay { get; init; } = 60;
+
+    /// <summary>
     /// esbuild target for production output. When it names only a JavaScript version, Nite adds
     /// the browsers Vite targets by default, so CSS gets lowered for them too.
     /// </summary>

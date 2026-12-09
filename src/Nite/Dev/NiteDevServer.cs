@@ -40,13 +40,6 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
     private readonly ConcurrentDictionary<string, byte> _warnedModules = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _pipelineLock = new(1, 1);
     private readonly SemaphoreSlim _flushLock = new(1, 1);
-    /// <summary>
-    /// How long after the last change to a source file the dev server waits before compiling, so
-    /// a save written in several steps compiles once. Most of the save-to-screen time; see
-    /// bench/refresh for how it was chosen.
-    /// </summary>
-    internal const int SettleMilliseconds = 15;
-
     private readonly Timer _changeTimer;
     private readonly Timer _reoptimizeTimer;
     private readonly Timer _configTimer;
@@ -1079,8 +1072,8 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
         }
 
         _pendingChanges[path] = 0;
-        // Editors often write a file in several steps; wait for them to settle.
-        _changeTimer.Change(SettleMilliseconds, Timeout.Infinite);
+        // Editors often write a file in several steps; wait for them to settle (nite.json's changeDelay).
+        _changeTimer.Change(Math.Max(0, _project.Config.ChangeDelay), Timeout.Infinite);
     }
 
     private async Task FlushChangesAsync()
