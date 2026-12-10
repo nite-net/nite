@@ -77,11 +77,9 @@ public sealed class ProductionAssets(IWebHostEnvironment environment) : INiteAss
                 ?? throw new InvalidOperationException($"wwwroot{NiteProject.BasePath}/{built} is missing. Rebuild with `nite build`.");
         });
 
-        // The build wrote root-relative /_nite/ URLs; an app hosted under a path base needs it prefixed.
-        var pathBase = context.Request.PathBase.Value;
-        return ValueTask.FromResult(string.IsNullOrEmpty(pathBase)
-            ? html
-            : html.Replace($"\"{NiteProject.BasePath}/", $"\"{pathBase}{NiteProject.BasePath}/", StringComparison.Ordinal));
+        // The build wrote root-relative /_nite/ URLs, and the page may link to files in wwwroot the
+        // same way; an app hosted under a path base needs it in front of them.
+        return ValueTask.FromResult(Html.HtmlDocument.PrefixRootRelative(html, context.Request.PathBase.Value));
     }
 
     private string? ReadWebRootFile(string path)

@@ -254,6 +254,9 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
             case "/runtime/config.js":
                 await WriteAsync(context, RuntimeSources.ClientConfig, "text/javascript");
                 return;
+            case "/runtime/base.js":
+                await WriteAsync(context, RuntimeSources.BaseModule("../../"), "text/javascript");
+                return;
             case "/vitest" or "/coverage":
                 context.Response.Redirect(context.Request.PathBase + path + "/");
                 return;
@@ -407,17 +410,19 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
     /// <param name="id">The name the browser knows it by (style tags and hot updates).</param>
     private async Task ServeStylesheetAsync(HttpContext context, string key, string entry, string id, bool asModule)
     {
+        // Requests reach here through the /_nite branch, so PathBase already ends in /_nite.
+        var basePath = context.Request.PathBase.Value ?? NiteProject.BasePath;
         BuiltStylesheet sheet;
         try
         {
-            sheet = await BuildStylesheetAsync(key, entry, context.Request.PathBase + NiteProject.BasePath);
+            sheet = await BuildStylesheetAsync(key, entry, basePath);
         }
         catch (EsbuildException ex)
         {
             _logger.LogWarning("{Message}", ex.Message);
             var error = ErrorPayload.From(ex, ErrorFile(ex, id));
             _stylesheetErrors[key] = error.File ?? id;
-            TrackFailedStylesheet(key, entry, context.Request.PathBase + NiteProject.BasePath, ex);
+            TrackFailedStylesheet(key, entry, basePath, ex);
             if (asModule)
             {
                 await WriteErrorModuleAsync(context, error);
@@ -772,6 +777,8 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
             }
         }
 
+        code = ImportBaseUrl(code, _project.RelativeToClientRoot(file));
+
         UpdateGraph(file, imports);
         var module = new CachedModule(stamp, code, missing.ToList(), refresh.IsBoundary);
         _modules[file] = module;
@@ -796,7 +803,7 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
             _ when path.StartsWith("/npm/", StringComparison.Ordinal) => "/npm/{**specifier}",
             _ when path.StartsWith("/vitest/", StringComparison.Ordinal) => "/vitest/{**path}",
             _ when path.StartsWith("/coverage/", StringComparison.Ordinal) => "/coverage/{**path}",
-            "/ws" or "/client.js" or "/refresh.js" or "/runtime/islands.js" or "/runtime/renderer.js" or "/runtime/config.js" => path,
+            "/ws" or "/client.js" or "/refresh.js" or "/runtime/islands.js" or "/runtime/renderer.js" or "/runtime/config.js" or "/runtime/base.js" => path,
             _ => "/{**path}",
         };
         activity.DisplayName = $"{context.Request.Method} {route}";
@@ -845,6 +852,25 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
             _importers.GetOrAdd(target, _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal))[file] = 0;
         }
         _importsOf[file] = imports;
+    }
+
+    /// <summary>
+    /// <c>import.meta.env.BASE_URL</c> and <c>process.env.PUBLIC_URL</c> compile to identifiers;
+    /// a module that uses them imports them from <c>/_nite/runtime/base.js</c>. The import goes
+    /// at the end (imports are hoisted), so the source map needs no shifting, and it is relative,
+    /// so it works under any PathBase.
+    /// </summary>
+    internal static string ImportBaseUrl(string code, string relativeToClientRoot)
+    {
+        if (!code.Contains(NiteEnvironment.BaseUrlIdentifier, StringComparison.Ordinal)
+            && !code.Contains(NiteEnvironment.PublicUrlIdentifier, StringComparison.Ordinal))
+        {
+            return code;
+        }
+        // /_nite/src/a/b.tsx → ../../runtime/base.js
+        var url = string.Concat(Enumerable.Repeat("../", relativeToClientRoot.Count(c => c == '/') + 1)) + "runtime/base.js";
+        return ReactRefresh.Append(code,
+            $"import {{ {NiteEnvironment.BaseUrlIdentifier}, {NiteEnvironment.PublicUrlIdentifier} }} from {JsonSerializer.Serialize(url)};\n");
     }
 
     private IReadOnlyList<string> LoadedImporters(string file) =>
@@ -1574,7 +1600,9 @@ public sealed partial class NiteDevServer : INiteAssets, IAsyncDisposable
         });
 
         var head = await GetHeadAsync(context, includeIslands: false);
-        return HtmlDocument.InjectHead(html, head.ToHtml(nonce));
+        // Links to wwwroot files (/favicon.ico) follow the path base, as in production. The tags
+        // written above already start with it and are left alone.
+        return HtmlDocument.InjectHead(HtmlDocument.PrefixRootRelative(html, context.Request.PathBase.Value), head.ToHtml(nonce));
     }
 
     public ValueTask<NiteAsset> GetIslandAsync(string name, HttpContext context)

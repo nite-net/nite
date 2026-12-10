@@ -14,6 +14,23 @@ internal static class RuntimeSources
     /// <summary>The import that gives client code <see cref="NiteOptions.ClientConfig"/>'s values.</summary>
     public const string ClientConfigSpecifier = "nite:config";
 
+    /// <summary>
+    /// The module behind <c>import.meta.env.BASE_URL</c> and <c>process.env.PUBLIC_URL</c>. The
+    /// path base is found from where the module itself was served, since everything NiteFx serves
+    /// is under <c>{PathBase}/_nite/</c>: <paramref name="up"/> is the way from the module's folder
+    /// back to the path base (<c>"../"</c> for a built chunk in <c>/_nite/</c>, <c>"../../"</c>
+    /// for <c>/_nite/runtime/base.js</c> in development). Nothing else is needed in the page, so it
+    /// works the same in SPA pages, Razor pages and islands. Both values are marked pure, so a build
+    /// that never reads them leaves the module out.
+    /// </summary>
+    public static string BaseModule(string up) => $$"""
+        // import.meta.env.BASE_URL: the app's path base with a trailing slash ("/" or "/shop/").
+        export const {{NiteEnvironment.BaseUrlIdentifier}} = /* @__PURE__ */ (() => new URL({{System.Text.Json.JsonSerializer.Serialize(up)}}, import.meta.url).pathname)();
+        // process.env.PUBLIC_URL, as in Create React App: the same without the trailing slash.
+        export const {{NiteEnvironment.PublicUrlIdentifier}} = /* @__PURE__ */ (() => {{NiteEnvironment.BaseUrlIdentifier}}.slice(0, -1))();
+
+        """;
+
     /// <summary>Bare imports the built-in React renderer needs pre-bundled.</summary>
     public static readonly string[] ReactRendererImports = ["react", "react-dom/client"];
 

@@ -68,7 +68,7 @@ public sealed class NiteBuilder(EsbuildService esbuild, ILogger? logger = null, 
                 throw new InvalidOperationException($"Entry '{entry}' from nite.json was not found in {project.ClientRoot}.");
             }
             var key = project.RelativeToClientRoot(file);
-            entries.TryAdd(key, (file, NitePaths.ToUrlPath(Path.ChangeExtension(key, null))));
+            entries.TryAdd(key, (file, OutputName(key)));
         }
 
         // Module scripts and stylesheets referenced by HTML pages are entries too.
@@ -90,7 +90,7 @@ public sealed class NiteBuilder(EsbuildService esbuild, ILogger? logger = null, 
                     throw new InvalidOperationException($"{page} references '{reference.Url}', which was not found.");
                 }
                 var key = project.RelativeToClientRoot(file);
-                entries.TryAdd(key, (file, NitePaths.ToUrlPath(Path.ChangeExtension(key, null))));
+                entries.TryAdd(key, (file, OutputName(key)));
                 references[reference.Url] = key;
             }
             htmlReferences[page] = references;
@@ -128,13 +128,19 @@ public sealed class NiteBuilder(EsbuildService esbuild, ILogger? logger = null, 
         {
             "--bundle", "--splitting", "--format=esm", "--platform=browser", "--minify", "--sourcemap",
             $"--target={BuildTarget(config.Target)}", $"--outdir={project.OutputDirectory}",
-            "--entry-names=[dir]/[name]-[hash]", "--chunk-names=chunks/[name]-[hash]", "--asset-names=assets/[name]-[hash]",
-            $"--public-path={NiteProject.BasePath}",
+            // No --public-path, and every script and stylesheet at the top of /_nite/: chunk imports
+            // and CSS url()s come out relative (./lazy-X.js, ./assets/logo-X.svg), and every module
+            // is one level above assets/, so one build works under any path base.
+            "--entry-names=[name]-[hash]", "--chunk-names=[name]-[hash]", "--asset-names=assets/[name]-[hash]",
             "--jsx=automatic", $"--jsx-import-source={config.JsxImportSource}",
             "--define:process.env.NODE_ENV=\"production\"", "--conditions=production",
             "--loader:.json=json",
         };
         flags.AddRange(NiteEnvironment.DefineFlags(project, NiteEnvironment.Production));
+        var baseModule = Path.Combine(project.WorkDirectory, "runtime", "base.js");
+        Directory.CreateDirectory(Path.GetDirectoryName(baseModule)!);
+        await File.WriteAllTextAsync(baseModule, RuntimeSources.BaseModule("../"), cancellationToken);
+        flags.Add($"--inject:{baseModule}");
         if (config.JsxInJs)
         {
             flags.Add("--loader:.js=jsx");
@@ -157,7 +163,7 @@ public sealed class NiteBuilder(EsbuildService esbuild, ILogger? logger = null, 
             Entries = entries.Values.Select(e => new EsbuildEntry(e.File, e.OutputName)).ToList(),
             Flags = flags,
             Metafile = true,
-            Plugins = [stylesheets.CreatePlugin(NiteEnvironment.Production), ClientConfigPlugin()],
+            Plugins = [stylesheets.CreatePlugin(NiteEnvironment.Production), ClientConfigPlugin(), AssetUrlPlugin()],
         }, cancellationToken);
 
         foreach (var warning in result.Warnings)
@@ -217,6 +223,44 @@ public sealed class NiteBuilder(EsbuildService esbuild, ILogger? logger = null, 
     }
 
     /// <summary>
+    /// The output name for an entry: its path without extension, flattened (<c>admin/app.ts</c> →
+    /// <c>admin-app</c>), since every output file sits at the top of <c>/_nite/</c>.
+    /// </summary>
+    internal static string OutputName(string key) => NitePaths.ToUrlPath(Path.ChangeExtension(key, null)).Replace('/', '-');
+
+    /// <summary>
+    /// <c>import logo from "./logo.svg"</c> gives a URL that works under any path base. esbuild's
+    /// file loader alone would give <c>./assets/logo-X.svg</c>, relative to <c>/_nite/</c>, which
+    /// an <c>&lt;img src&gt;</c> resolves against the page instead. This plugin puts a module in
+    /// between that resolves it against the importing chunk: <c>new URL(url, import.meta.url)</c>,
+    /// as Vite does for a relative base. Imports from CSS are left alone: their <c>url()</c>s are
+    /// already relative to the stylesheet.
+    /// </summary>
+    private static EsbuildPlugin AssetUrlPlugin()
+    {
+        const string Namespace = "nite-asset";
+        var plugin = new EsbuildPlugin { Name = Namespace };
+        var filter = $@"\.({string.Join('|', AssetExtensions.Select(e => e.TrimStart('.')))})$";
+        plugin.OnResolve.Add(new EsbuildOnResolve(filter, "", args =>
+            Task.FromResult<EsbuildResolveResult?>(
+                args.Kind is "import-statement" or "dynamic-import" or "require-call" && args.Namespace == "file"
+                    // The specifier is resolved later, by esbuild, from the same folder: aliases and
+                    // package paths work as before.
+                    ? new EsbuildResolveResult { Path = JsonSerializer.Serialize(new[] { args.ResolveDir, args.Path }), Namespace = Namespace }
+                    : null)));
+        plugin.OnLoad.Add(new EsbuildOnLoad(".*", Namespace, args =>
+        {
+            var parts = JsonSerializer.Deserialize<string[]>(args.Path)!;
+            // This import comes from the nite-asset namespace, so the plugin lets it through to
+            // esbuild's own resolver and the file loader.
+            var contents = $"import url from {JsonSerializer.Serialize(parts[1])};\n"
+                + "export default new URL(url, import.meta.url).href;\n";
+            return Task.FromResult<EsbuildLoadResult?>(new EsbuildLoadResult { Contents = contents, Loader = "js", ResolveDir = parts[0] });
+        }));
+        return plugin;
+    }
+
+    /// <summary>
     /// A target of only a JavaScript version (the default es2022) says nothing about CSS, so esbuild
     /// would leave nesting and other new syntax (which Tailwind emits) as is. Add the browsers
     /// Vite targets by default ("baseline widely available") unless the config names browsers.
@@ -263,7 +307,8 @@ public sealed class NiteBuilder(EsbuildService esbuild, ILogger? logger = null, 
     /// <summary>
     /// Points an HTML page at the built files: each module script becomes its hashed bundle (with
     /// modulepreload hints for its chunks and links for its CSS), each stylesheet its hashed copy.
-    /// URLs are root-relative under <c>/_nite</c>; the SPA endpoint adds PathBase when serving.
+    /// URLs are root-relative under <c>/_nite</c>; the SPA endpoint adds PathBase when serving. URLs
+    /// inside the scripts and stylesheets are relative, so they need nothing added.
     /// </summary>
     private static string RewriteHtml(string page, string html, Dictionary<string, string> references, NiteManifest manifest) =>
         HtmlDocument.Rewrite(html, reference =>
