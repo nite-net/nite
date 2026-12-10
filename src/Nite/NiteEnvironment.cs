@@ -11,12 +11,21 @@ namespace Nite;
 /// <remarks>
 /// Code sees them as <c>import.meta.env.KEY</c> (with <c>MODE</c>, <c>DEV</c>, <c>PROD</c>,
 /// <c>BASE_URL</c> and <c>SSR</c> alongside, as in Vite) and as <c>process.env.KEY</c> (as in
-/// Create React App). Values are inlined at compile time.
+/// Create React App). Values are inlined at compile time, except <c>BASE_URL</c> (and Create React
+/// App's <c>PUBLIC_URL</c>): those depend on the path base the app is served under, which is only
+/// known at run time, so they compile to <see cref="BaseUrlIdentifier"/> and
+/// <see cref="PublicUrlIdentifier"/>, imported from a small runtime module.
 /// </remarks>
 public static class NiteEnvironment
 {
     public const string Development = "development";
     public const string Production = "production";
+
+    /// <summary>What <c>import.meta.env.BASE_URL</c> compiles to: the path base with a trailing slash.</summary>
+    public const string BaseUrlIdentifier = "__nite_base_url__";
+
+    /// <summary>What <c>process.env.PUBLIC_URL</c> compiles to: the path base without a trailing slash.</summary>
+    public const string PublicUrlIdentifier = "__nite_public_url__";
 
     public static IEnumerable<string> FileNames(string mode) => [".env", ".env.local", $".env.{mode}", $".env.{mode}.local"];
 
@@ -76,18 +85,25 @@ public static class NiteEnvironment
         meta["MODE"] = mode;
         meta["DEV"] = mode != Production;
         meta["PROD"] = mode == Production;
+        // Only for code that reads import.meta.env as a whole object; import.meta.env.BASE_URL
+        // itself is defined below and follows the path base.
         meta["BASE_URL"] = "/";
         meta["SSR"] = false;
 
-        var flags = new List<string> { $"--define:import.meta.env={JsonSerializer.Serialize(meta)}" };
+        var flags = new List<string>
+        {
+            $"--define:import.meta.env={JsonSerializer.Serialize(meta)}",
+            $"--define:import.meta.env.BASE_URL={BaseUrlIdentifier}",
+        };
         foreach (var (key, value) in values)
         {
             flags.Add($"--define:process.env.{key}={JsonSerializer.Serialize(value)}");
         }
         if (project.Config.EnvPrefix.Contains("REACT_APP_"))
         {
-            // Create React App apps prefix asset URLs with this; Nite serves from the root.
-            flags.Add("--define:process.env.PUBLIC_URL=\"\"");
+            // Create React App apps prefix public folder URLs with this: "" at the site root, "/shop"
+            // under a path base.
+            flags.Add($"--define:process.env.PUBLIC_URL={PublicUrlIdentifier}");
         }
         return flags;
     }

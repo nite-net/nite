@@ -218,6 +218,11 @@ variants) in the project folder, and from the process environment, are inlined i
 or `process.env.NITE_PUBLIC_API` (as in Create React App). Anything else in `.env`, such as database
 passwords, never reaches the browser. Editing a `.env` file reloads the page with the new values.
 
+`BASE_URL` is the exception: it is the request's path base with a trailing slash (`/`, or `/shop/`
+for an app served under `/shop`), found at run time, so one build works wherever it is hosted. Pass
+it to React Router's `basename`. Create React App's `process.env.PUBLIC_URL` is the same without the
+trailing slash.
+
 Those values are inlined when code is compiled, so a production build carries whatever was set when
 `nite build` ran. For values that differ per environment or per request (an Application Insights
 connection string, the signed-in user's name, a feature flag), let the server hand them over when it
@@ -389,6 +394,25 @@ useEffect(() => {
 
 The event never fires in production, so this costs nothing there.
 
+## Hosting under a path base
+
+One build runs at the site root or under a path base (`/shop`, an IIS virtual application, a
+reverse proxy that forwards a prefix), with no rebuild and no setting in `nite.json`. NiteFx reads
+the request's `PathBase`:
+
+```csharp
+app.UsePathBase("/shop");            // or let IIS, or UseForwardedHeaders with X-Forwarded-Prefix, set it
+app.UseNite();
+app.UseStaticFiles();
+app.MapNiteSpa();
+```
+
+Lazy chunks, `url()` assets and images imported from code use URLs relative to the file that loads
+them, script and stylesheet tags from `MapNiteSpa` and the tag helpers carry the path base, and so
+do root-relative `src` and `href` links in an HTML entry (`/favicon.ico` becomes
+`/shop/favicon.ico`). In client code, `import.meta.env.BASE_URL` is the path base (see
+[Environment variables](#environment-variables-and-path-aliases)).
+
 ## Log messages as Markdown (`Nite.Diagnostics`)
 
 A separate package, usable in any .NET project. Write each log message as a Markdown file in
@@ -536,8 +560,6 @@ NiteFx is intentionally smaller than Vite. Things it does not do (yet, or ever):
   `localsConvention`, and CSS that a package's own JavaScript imports (import its stylesheet from
   your code instead, as Mantine does). The importer warns about each of these when a project uses
   them. Relative `url()`s inside Sass partials are not rebased (Vite does rebase them).
-- Production asset URLs assume the app is served from the site root (`/_nite/...`), except in
-  HTML served by `MapNiteSpa`, which adds the request's path base.
 
 ## Development
 

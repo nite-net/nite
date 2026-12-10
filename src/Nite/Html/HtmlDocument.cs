@@ -34,6 +34,22 @@ internal static partial class HtmlDocument
         return htmlOpen.Success ? html.Insert(htmlOpen.Index + htmlOpen.Length, "\n<head>\n" + tags + "</head>") : tags + html;
     }
 
+    /// <summary>
+    /// Puts the path base in front of every root-relative <c>src</c> and <c>href</c> (<c>/favicon.ico</c>
+    /// → <c>/shop/favicon.ico</c>), so an HTML entry written for the site root works under a path
+    /// base, as Vite does for its <c>base</c>. URLs that already start with the path base, and
+    /// protocol-relative ones (<c>//cdn…</c>), are left alone.
+    /// </summary>
+    public static string PrefixRootRelative(string html, string? pathBase) =>
+        string.IsNullOrEmpty(pathBase) ? html : RootRelativeUrl().Replace(html, match =>
+        {
+            var url = match.Groups["url"].Value;
+            return url == pathBase || url.StartsWith(pathBase + "/", StringComparison.Ordinal)
+                || url.StartsWith(pathBase + "?", StringComparison.Ordinal) || url.StartsWith(pathBase + "#", StringComparison.Ordinal)
+                ? match.Value
+                : match.Groups["attribute"].Value + pathBase + url;
+        });
+
     /// <summary>Resolves a reference URL to a path relative to the client root, or null for external URLs.</summary>
     public static string? ResolveLocal(string htmlRelativePath, string url)
     {
@@ -110,6 +126,9 @@ internal static partial class HtmlDocument
 
     [GeneratedRegex(@"<html\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex HtmlOpen();
+
+    [GeneratedRegex(@"(?<attribute>\s(?:src|href)\s*=\s*[""']?)(?<url>/(?!/)[^""'\s>]*)", RegexOptions.IgnoreCase)]
+    private static partial Regex RootRelativeUrl();
 }
 
 internal enum HtmlReferenceKind { ModuleScript, Stylesheet }
