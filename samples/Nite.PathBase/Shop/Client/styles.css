@@ -1,0 +1,65 @@
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1b1f27;
+  --muted: #5d6675;
+  --border: #dde1e8;
+  --accent: #4b5bdc;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111318;
+    --surface: #1a1d24;
+    --text: #e8eaf0;
+    --muted: #9aa3b2;
+    --border: #2e3340;
+    --accent: #7c89ff;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+  /* A url() in CSS is relative to the stylesheet, so it follows the path base too. */
+  background: var(--bg) url(./images/dots.svg);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.9rem 16px;
+  background: var(--surface);
+  border-bottom: 3px solid var(--accent);
+}
+
+.brand { font-weight: 700; font-size: 1.2rem; color: var(--accent); }
+.topbar nav { display: flex; gap: 1rem; }
+.topbar a { color: var(--muted); text-decoration: none; }
+.topbar a.active { color: var(--accent); font-weight: 600; }
+.topbar .other { margin-left: auto; }
+
+main { max-width: 720px; margin: 0 auto; padding: 2rem 16px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.25rem 1.5rem;
+}
+
+h1 { font-size: 1.35rem; margin: 0 0 0.75rem; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; margin-top: 2rem; }
+.error { color: #d33; }
+
+.grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; }
+.product { display: grid; justify-items: center; gap: 0.4rem; }
+
+table { width: 100%; border-collapse: collapse; }
+td { padding: 0.4rem 0.5rem; border-top: 1px solid var(--border); }
