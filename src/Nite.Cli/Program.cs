@@ -90,6 +90,20 @@ app.Configure(config =>
         branch.AddCommand<CacheVerifyCommand>("verify").WithDescription("Check cached tarballs and remove corrupt ones.");
     });
 
+    config.AddBranch("agents", branch =>
+    {
+        branch.SetDescription("Set up coding agents (Claude Code, Codex, Cursor...) with a NiteFx skill that matches this version.");
+        branch.AddCommand<AgentsInitCommand>("init").WithDescription("Write .agents/skills/nitefx, an AGENTS.md block and each agent's shim.").WithExample("agents", "init").WithExample("agents", "init", "--agents", "claude,codex", "--dry-run");
+        branch.AddCommand<AgentsUpdateCommand>("update").WithDescription("Rewrite the skill and AGENTS.md block for the installed version.");
+        branch.AddCommand<AgentsCheckCommand>("check").WithDescription("Exit 1 if they are out of date (for CI).");
+    });
+
+    config.AddBranch("prompt", branch =>
+    {
+        branch.SetDescription("Print a prompt for a coding agent: nite prompt upgrade --from 0.11.0 | claude -p");
+        branch.AddCommand<PromptUpgradeCommand>("upgrade").WithDescription("Upgrade instructions from an older version to this one.").WithExample("prompt", "upgrade", "--from", "0.11.0");
+    });
+
     config.AddCommand<VersionCommand>("version")
         .WithDescription("Show the Nite version.");
 

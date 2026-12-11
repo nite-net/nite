@@ -34,6 +34,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The skill `nite agents` writes, and the notes `nite prompt upgrade` draws on. -->
+    <EmbeddedResource Include="Agents\skill\**\*" LogicalName="agents/skill/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Agents\upgrades.md" LogicalName="agents/upgrades.md" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nite\Nite.csproj" />
   </ItemGroup>
 
