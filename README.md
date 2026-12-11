@@ -82,6 +82,7 @@ cd samples/Nite.Spa && nite watch                        # React SPA + minimal A
 cd samples/Nite.Sample && nite watch --browser-refresh   # Razor Pages with React islands
 dotnet run --project samples/Nite.Aspire/AppHost         # the SPA and an API under Aspire
 cd samples/Nite.Identity && nite watch                   # Identity sign-in, BFF style: sessions, CSRF, strict CSP
+# two apps behind one reverse proxy, at /shop and /admin: see samples/Nite.PathBase/README.md
 ```
 
 The first run downloads esbuild and the packages in `nite.json` (a few seconds); after that,
@@ -403,7 +404,8 @@ the request's `PathBase`:
 ```csharp
 app.UsePathBase("/shop");            // or let IIS, or UseForwardedHeaders with X-Forwarded-Prefix, set it
 app.UseNite();
-app.UseStaticFiles();
+app.UseRouting();                    // after UsePathBase, so endpoints match /api/... rather than /shop/api/...
+app.MapStaticAssets();
 app.MapNiteSpa();
 ```
 
@@ -412,6 +414,9 @@ them, script and stylesheet tags from `MapNiteSpa` and the tag helpers carry the
 do root-relative `src` and `href` links in an HTML entry (`/favicon.ico` becomes
 `/shop/favicon.ico`). In client code, `import.meta.env.BASE_URL` is the path base (see
 [Environment variables](#environment-variables-and-path-aliases)).
+
+[`samples/Nite.PathBase`](samples/Nite.PathBase) runs two apps behind one reverse proxy, at
+`/shop` and `/admin`, one with each way of passing the path base.
 
 ## Log messages as Markdown (`Nite.Diagnostics`)
 

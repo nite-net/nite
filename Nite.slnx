@@ -5,6 +5,9 @@
     <Project Path="samples/Nite.Aspire/ServiceDefaults/Nite.Aspire.ServiceDefaults.csproj" />
     <Project Path="samples/Nite.Aspire/Web/Nite.Aspire.Web.csproj" />
     <Project Path="samples/Nite.Identity/Nite.Identity.csproj" />
+    <Project Path="samples/Nite.PathBase/Admin/Nite.PathBase.Admin.csproj" />
+    <Project Path="samples/Nite.PathBase/Gateway/Nite.PathBase.Gateway.csproj" />
+    <Project Path="samples/Nite.PathBase/Shop/Nite.PathBase.Shop.csproj" />
     <Project Path="samples/Nite.Sample/Nite.Sample.csproj" />
     <Project Path="samples/Nite.Spa/Nite.Spa.csproj" />
   </Folder>
