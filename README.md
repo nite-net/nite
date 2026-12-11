@@ -481,11 +481,13 @@ readiness check (untagged), so Aspire's `/health` includes it and `/alive` does 
 
 | Command | Aliases | What it does |
 |---|---|---|
-| `nite init [dir]` | | Scaffold a project: `--template spa` (default) or `islands`, `--name`, `--nite-source <repo>`, `--no-install`. `--from <project>` imports an existing Vite or Create React App project instead (`--dry-run` to preview). |
+| `nite init [dir]` | | Scaffold a project: `--template spa` (default) or `islands`, `--name`, `--nite-source <repo>`, `--no-install`, `--no-agents`. `--from <project>` imports an existing Vite or Create React App project instead (`--dry-run` to preview). |
 | `nite install [pkg...]` | `add`, `i` | No arguments: install everything in `nite.json`. With packages (`react`, `react@^19`, `@types/node@latest`): add them, then install. `-D` for devDependencies, `-E` to pin exactly. |
 | `nite remove <pkg...>` | `rm`, `delete`, `uninstall` | Remove from `nite.json` and `node_modules`. |
 | `nite list` | `ls` | Direct packages with their ranges and installed versions; `--all` adds transitive ones. |
 | `nite update [pkg...]` | `up` | Show current, wanted and latest versions, then update within the ranges. `--check` only reports; `--latest` moves the ranges to the latest versions. |
+| `nite agents init\|update\|check` | | Set up coding agents: writes the NiteFx skill to `.agents/skills/nitefx`, a marked block in `AGENTS.md` and a `.claude/skills` link (`--agents`, `--copy`, `--dry-run`). `update` refreshes them after an upgrade; `check` exits 1 if they are stale, for CI. `nite init` runs `agents init` unless you pass `--no-agents`. |
+| `nite prompt upgrade --from <version>` | | Print upgrade instructions for a coding agent: `nite prompt upgrade --from 0.11.0 \| claude -p`. |
 | `nite build` | | Production build into `wwwroot/_nite` (publish runs this). |
 | `nite watch` | | `dotnet watch` with NiteFx handling the browser and restarts automatic; `--browser-refresh`, `--no-auto-restart`. See above. |
 | `nite config list` | `config ls` | Effective settings; `--show-origin` shows which file or variable each comes from. |

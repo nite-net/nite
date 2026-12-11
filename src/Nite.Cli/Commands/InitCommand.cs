@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text;
+using Nite.Cli.Agents;
 using Nite.Cli.Infrastructure;
 using Nite.Cli.Templates;
 using Nite.Configuration;
@@ -45,6 +46,10 @@ internal sealed class InitSettings : CommandSettings
     [CommandOption("--no-install")]
     [Description("Skip installing packages.")]
     public bool NoInstall { get; set; }
+
+    [CommandOption("--no-agents")]
+    [Description("Skip the coding-agent files (.agents/skills, AGENTS.md, CLAUDE.md). Run nite agents init later to add them.")]
+    public bool NoAgents { get; set; }
 
     [CommandOption("--verbose")]
     [Description("Show debug output.")]
@@ -114,6 +119,11 @@ internal sealed class InitCommand : AsyncCommand<InitSettings>
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, Fill(content, replacements), new UTF8Encoding(false), cancellationToken);
             AnsiConsole.MarkupLine($"[green]+[/] {Markup.Escape(relative)}");
+        }
+
+        if (!settings.NoAgents)
+        {
+            AgentsOutput.Print(AgentSetup.Apply(directory, ["claude"], copy: false, dryRun: false), dryRun: false);
         }
 
         if (!settings.NoInstall)
