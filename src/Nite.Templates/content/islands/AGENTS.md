@@ -14,21 +14,32 @@ works, read <https://nitefx.dev/llms.txt> (an index of the docs) or
 ## Layout
 
 ```text
-Program.cs                 AddRazorPages, AddNite, UseNite
+Program.cs                 AddRazorPages, AddNite, UseNite, the API under /api
 nite.json                  client packages and settings (instead of package.json)
 nite.lock.json             resolved package versions; commit it
 Pages/
   _ViewImports.cshtml      @addTagHelper *, Nite
   Shared/_Layout.cshtml    <nite-head /> inside <head>
-  Index.cshtml             <island name="Counter" ... />
+  Index.cshtml             the home page
 Client/                    everything Nite compiles
   islands/                 every module here can be an island
-    Counter.tsx
   nite-env.d.ts            types for nite:config and your import.meta.env variables
-wwwroot/                   static files served as they are
+wwwroot/                   static files served as they are; site.css has the light-dark() color tokens
 ```
 
 `node_modules/`, `.nite/` and `wwwroot/_nite/` are generated; do not edit or commit them.
+
+<!-- nite:starter -->
+## The starter page
+
+`Pages/Index.cshtml` is a moon phase demo. `Moon.cs` works out the phase and `Index.cshtml` passes
+today's as the island's props; the island, `Client/islands/Moon.tsx`, draws it with
+`Client/MoonDisc.tsx` over `wwwroot/moon.webp` (a CC0 photo by Stephen Rahn, credited in
+`Index.cshtml`), and its slider calls `GET /api/moon?date=yyyy-mm-dd`. To start your own site,
+replace the body of `Index.cshtml`, then delete `Moon.cs`, `Client/islands/Moon.tsx`,
+`Client/MoonDisc.tsx`, `wwwroot/moon.webp` and the `/api/moon` line in `Program.cs`.
+`nite init --empty-app` skips all of it.
+<!-- /nite:starter -->
 
 ## Islands
 

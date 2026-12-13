@@ -1,3 +1,4 @@
+using NITE_NAMESPACE;
 using Nite;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,5 +18,8 @@ app.UseNite();
 app.UseRouting();
 app.MapStaticAssets();
 app.MapRazorPages().WithStaticAssets();
+
+// DateOnly binds from the query string: /api/moon?date=2026-12-13. A bad date is a 400.
+app.MapGet("/api/moon", (DateOnly? date) => MoonPhase.On(date ?? DateOnly.FromDateTime(DateTime.Now)));
 
 app.Run();

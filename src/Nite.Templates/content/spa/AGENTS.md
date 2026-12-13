@@ -20,12 +20,23 @@ nite.lock.json       resolved package versions; commit it
 Client/              everything Nite compiles
   index.html         the entry page
   main.tsx           the entry module
-  App.tsx
+  App.tsx            the page
+  styles.css         light-dark() color tokens; the page follows the system theme
   nite-env.d.ts      types for nite:config and your import.meta.env variables
 wwwroot/             static files served as they are
 ```
 
 `node_modules/`, `.nite/` and `wwwroot/_nite/` are generated; do not edit or commit them.
+
+<!-- nite:starter -->
+## The starter page
+
+`App.tsx` is a moon phase demo: the slider calls `GET /api/moon?date=yyyy-mm-dd`, `Moon.cs` works out
+the phase, and `Client/Moon.tsx` draws it over `wwwroot/moon.webp` (a CC0 photo by Stephen Rahn;
+the credit is in the footer of `App.tsx`). To start your own app, replace the body of `App.tsx`,
+then delete `Moon.cs`, `Client/Moon.tsx`, `wwwroot/moon.webp` and the `/api/moon` line in
+`Program.cs`. `nite init --empty-app` skips all of it.
+<!-- /nite:starter -->
 
 ## Commands
 

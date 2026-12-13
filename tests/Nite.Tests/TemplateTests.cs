@@ -24,11 +24,109 @@ public partial class TemplateTests
             .Where(f => !f.StartsWith(".template.config/", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal);
 
-        var embedded = ProjectTemplates.For(template);
+        var embedded = ProjectTemplates.For(template).Keys.Concat(ProjectTemplates.BinaryFor(template).Keys).ToList();
 
-        Assert.Equal(onDisk, embedded.Keys.Order(StringComparer.Ordinal));
-        Assert.Contains(".gitignore", embedded.Keys);
-        Assert.Contains("NiteApp.csproj", embedded.Keys);
+        Assert.Equal(onDisk, embedded.Order(StringComparer.Ordinal));
+        Assert.Contains(".gitignore", embedded);
+        Assert.Contains("NiteApp.csproj", embedded);
+    }
+
+    [Theory]
+    [InlineData(ProjectTemplates.Spa)]
+    [InlineData(ProjectTemplates.Islands)]
+    public void The_photo_is_embedded_as_bytes_not_text(string template)
+    {
+        var photo = ProjectTemplates.BinaryFor(template)["wwwroot/moon.webp"];
+
+        Assert.Equal(File.ReadAllBytes(Path.Combine(Content, template, "wwwroot", "moon.webp")), photo);
+        Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(photo, 0, 4));
+        Assert.DoesNotContain("wwwroot/moon.webp", ProjectTemplates.For(template).Keys);
+    }
+
+    [Theory]
+    [InlineData(ProjectTemplates.Spa)]
+    [InlineData(ProjectTemplates.Islands)]
+    public void An_empty_app_leaves_out_the_starter_page_and_nothing_else(string template)
+    {
+        var full = ProjectTemplates.For(template).Keys.Concat(ProjectTemplates.BinaryFor(template).Keys).ToHashSet();
+        var empty = ProjectTemplates.For(template, empty: true).Keys.Concat(ProjectTemplates.BinaryFor(template, empty: true).Keys).ToHashSet();
+
+        Assert.Subset(full, empty);
+        Assert.Equal(
+            ["Moon.cs", "wwwroot/moon.webp"],
+            full.Except(empty).Where(f => !f.StartsWith("Client/", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        Assert.All(full.Except(empty), f => Assert.Contains("moon", f, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("NiteApp.csproj", empty);
+        Assert.Contains("nite.json", empty);
+        Assert.Contains("AGENTS.md", empty);
+        Assert.Empty(ProjectTemplates.BinaryFor(template, empty: true));
+        Assert.DoesNotContain("moon", string.Concat(ProjectTemplates.For(template, empty: true).Values), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void An_empty_spa_app_renders_nothing_and_has_no_demo_api()
+    {
+        var files = ProjectTemplates.For(ProjectTemplates.Spa, empty: true);
+
+        Assert.Equal("export function App() {\n  return <></>;\n}\n", files["Client/App.tsx"]);
+        Assert.Contains("app.MapNiteSpa();", files["Program.cs"]);
+        Assert.DoesNotContain("MapGet(\"/api/moon\"", files["Program.cs"]);
+        Assert.Contains("light-dark(", files["Client/styles.css"]);
+        Assert.Contains("name=\"color-scheme\"", files["Client/index.html"]);
+    }
+
+    [Fact]
+    public void An_empty_islands_app_has_a_blank_home_page()
+    {
+        var files = ProjectTemplates.For(ProjectTemplates.Islands, empty: true);
+
+        Assert.DoesNotContain("<island", files["Pages/Index.cshtml"]);
+        Assert.Contains("<h1>NITE_TITLE</h1>", files["Pages/Index.cshtml"]);
+        Assert.DoesNotContain("MoonPhase", files["Program.cs"]);
+        Assert.Contains("app.MapRazorPages()", files["Program.cs"]);
+    }
+
+    [Theory]
+    [InlineData(ProjectTemplates.Spa)]
+    [InlineData(ProjectTemplates.Islands)]
+    public void Agents_md_describes_the_starter_page_only_when_there_is_one(string template)
+    {
+        var full = ProjectTemplates.For(template)["AGENTS.md"];
+        var empty = ProjectTemplates.For(template, empty: true)["AGENTS.md"];
+
+        Assert.Contains("## The starter page", full);
+        Assert.Contains("nite init --empty-app", full);
+        Assert.DoesNotContain("The starter page", empty);
+        Assert.DoesNotContain("moon", empty, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("nite:starter", empty);
+        Assert.Contains("## Commands", empty);
+        Assert.DoesNotContain("\n\n\n", empty);
+    }
+
+    [Fact]
+    public void Both_templates_share_one_copy_of_the_moon_maths_and_photo()
+    {
+        Assert.Equal(
+            File.ReadAllBytes(Path.Combine(Content, "spa", "Moon.cs")),
+            File.ReadAllBytes(Path.Combine(Content, "islands", "Moon.cs")));
+        Assert.Equal(
+            File.ReadAllBytes(Path.Combine(Content, "spa", "wwwroot", "moon.webp")),
+            File.ReadAllBytes(Path.Combine(Content, "islands", "wwwroot", "moon.webp")));
+    }
+
+    [Theory]
+    [InlineData(ProjectTemplates.Spa)]
+    [InlineData(ProjectTemplates.Islands)]
+    public void The_starter_follows_the_system_color_scheme_without_script(string template)
+    {
+        var head = template == ProjectTemplates.Spa ? "Client/index.html" : "Pages/Shared/_Layout.cshtml";
+        var css = template == ProjectTemplates.Spa ? "Client/styles.css" : "wwwroot/site.css";
+        var files = ProjectTemplates.For(template);
+
+        Assert.Contains("<meta name=\"color-scheme\" content=\"light dark\" />", files[head]);
+        Assert.Contains("color-scheme: light dark;", files[css]);
+        Assert.Contains("light-dark(", files[css]);
+        Assert.DoesNotContain("<script", files[head].Replace("<script type=\"module\" src=\"./main.tsx\"></script>", ""));
     }
 
     [Theory]

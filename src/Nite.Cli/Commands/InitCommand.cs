@@ -27,6 +27,10 @@ internal sealed class InitSettings : CommandSettings
     [Description("[green]net10.0[/] or [green]net11.0[/]. Defaults to the newest one the installed .NET SDK can build.")]
     public string? Framework { get; set; }
 
+    [CommandOption("--empty-app")]
+    [Description("Skip the starter page: App.tsx returns an empty fragment (spa), or the home page is blank (islands), and there is no demo API.")]
+    public bool EmptyApp { get; set; }
+
     [CommandOption("--nite-source <PATH>")]
     [Description("Reference a Nite source checkout instead of the NuGet package.")]
     public string? NiteSource { get; set; }
@@ -59,6 +63,7 @@ internal sealed class InitSettings : CommandSettings
         Template is not null && !ProjectTemplates.Names.Contains(Template) ? ValidationResult.Error($"Unknown template '{Template}'. Choose {string.Join(" or ", ProjectTemplates.Names)}.")
         : Framework is not null && !ProjectTemplates.Frameworks.Contains(Framework) ? ValidationResult.Error($"Unknown framework '{Framework}'. Choose {string.Join(" or ", ProjectTemplates.Frameworks)}.")
         : From is not null && Template is not null ? ValidationResult.Error("--from imports a project, so --template does not apply.")
+        : From is not null && EmptyApp ? ValidationResult.Error("--from imports a project, so --empty-app does not apply.")
         : DryRun && From is null ? ValidationResult.Error("--dry-run only applies with --from.")
         : ValidationResult.Success();
 }
@@ -106,8 +111,13 @@ internal sealed class InitCommand : AsyncCommand<InitSettings>
             return await ImportRunner.RunAsync(settings, directory, safeName, replacements, cancellationToken);
         }
 
-        AnsiConsole.MarkupLine($"Creating [bold]{template}[/] project [bold]{Markup.Escape(safeName)}[/] in {Markup.Escape(Tooling.Relative(directory))}");
-        foreach (var (file, content) in ProjectTemplates.For(template).OrderBy(f => f.Key, StringComparer.Ordinal))
+        AnsiConsole.MarkupLine($"Creating [bold]{template}[/]{(settings.EmptyApp ? " (empty app)" : "")} project [bold]{Markup.Escape(safeName)}[/] in {Markup.Escape(Tooling.Relative(directory))}");
+        var files = ProjectTemplates.For(template, settings.EmptyApp).ToDictionary(f => f.Key, f => (object)f.Value);
+        foreach (var (file, bytes) in ProjectTemplates.BinaryFor(template, settings.EmptyApp))
+        {
+            files[file] = bytes;
+        }
+        foreach (var (file, content) in files.OrderBy(f => f.Key, StringComparer.Ordinal))
         {
             var relative = Fill(file, replacements);
             var path = Path.Combine(directory, relative);
@@ -117,7 +127,14 @@ internal sealed class InitCommand : AsyncCommand<InitSettings>
                 continue;
             }
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllTextAsync(path, Fill(content, replacements), new UTF8Encoding(false), cancellationToken);
+            if (content is byte[] bytes)
+            {
+                await File.WriteAllBytesAsync(path, bytes, cancellationToken);
+            }
+            else
+            {
+                await File.WriteAllTextAsync(path, Fill((string)content, replacements), new UTF8Encoding(false), cancellationToken);
+            }
             AnsiConsole.MarkupLine($"[green]+[/] {Markup.Escape(relative)}");
         }
 

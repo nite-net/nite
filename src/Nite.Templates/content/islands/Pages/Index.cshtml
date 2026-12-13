@@ -1,11 +1,46 @@
 @page
+@using NITE_NAMESPACE
 @{
     ViewData["Title"] = "Home";
+    // Computed here, on the server, and handed to the island as its starting props.
+    var today = MoonPhase.On(DateOnly.FromDateTime(DateTime.Now));
 }
 
-<h1>NITE_TITLE</h1>
-<p class="muted">This page is Razor. The counter below is a React island from <code>Client/islands/Counter.tsx</code>.</p>
+<div>
+    <h1>NITE_TITLE</h1>
+    <p class="lede">Tonight's moon, worked out by ASP.NET Core and drawn by React.</p>
+</div>
 
-<island name="Counter" props="new { start = 0 }">
-    <p class="muted">Loading…</p>
+<island name="Moon" props="new { initial = today }">
+    <p class="muted-line">Loading the moon…</p>
 </island>
+
+<div>
+    <h2>Try it</h2>
+    <ol>
+        <li><span>1</span><span>Drag the slider. Each move calls the API, and the moon is drawn from the reply.</span></li>
+        <li><span>2</span><span>Rename a phase in <code>Moon.cs</code> and save. C# hot reloads and the page refreshes.</span></li>
+        <li><span>3</span><span>Edit <code>Client/islands/Moon.tsx</code>. React updates in place.</span></li>
+    </ol>
+</div>
+
+<footer>
+    <p>Remove this page when you are ready. The phase is approximate, within about a day.</p>
+    <p>
+        <a href="https://stocksnap.io/photo/moon-planet-Z6ETWLE1A2">Photo</a> by
+        <a href="https://stocksnap.io/author/srahn">Stephen Rahn</a>
+        @* The Creative Commons and CC0 marks from Tabler Icons (MIT, https://tabler.io/icons), (c) Paweł Kuna. *@
+        <span class="cc" role="img" aria-label="Public domain, CC0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+                <path d="M10.5 10.5c-.847 -.71 -2.132 -.658 -2.914 .116a1.928 1.928 0 0 0 0 2.768c.782 .774 2.067 .825 2.914 .116" />
+                <path d="M16.5 10.5c-.847 -.71 -2.132 -.658 -2.914 .116a1.928 1.928 0 0 0 0 2.768c.782 .774 2.067 .825 2.914 .116" />
+            </svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+                <path d="M9 12a3 4 0 1 0 6 0a3 4 0 1 0 -6 0" />
+                <path d="M14 9l-4 6" />
+            </svg>
+        </span>
+    </p>
+</footer>
