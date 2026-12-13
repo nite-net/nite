@@ -54,6 +54,7 @@ Hot updates land in roughly 100 to 200 ms. A page of islands ships React and Rea
 dotnet tool install --global Nite.Cli    # the `nite` command
 
 nite init my-app                         # React SPA + minimal API (or: --template islands)
+nite init my-app --empty-app             # the same, without the moon phase starter page
 nite init my-app --from ../vite-app      # ...or import an existing Vite / Create React App project
 cd my-app
 nite watch                               # dotnet watch, with Nite driving the browser
@@ -481,7 +482,7 @@ readiness check (untagged), so Aspire's `/health` includes it and `/alive` does 
 
 | Command | Aliases | What it does |
 |---|---|---|
-| `nite init [dir]` | | Scaffold a project: `--template spa` (default) or `islands`, `--name`, `--nite-source <repo>`, `--no-install`, `--no-agents`. `--from <project>` imports an existing Vite or Create React App project instead (`--dry-run` to preview). |
+| `nite init [dir]` | | Scaffold a project: `--template spa` (default) or `islands`, `--name`, `--nite-source <repo>`, `--no-install`, `--no-agents`. `--empty-app` skips the moon phase starter page (`App.tsx` returns an empty fragment; islands get a blank home page). `--from <project>` imports an existing Vite or Create React App project instead (`--dry-run` to preview). |
 | `nite install [pkg...]` | `add`, `i` | No arguments: install everything in `nite.json`. With packages (`react`, `react@^19`, `@types/node@latest`): add them, then install. `-D` for devDependencies, `-E` to pin exactly. |
 | `nite remove <pkg...>` | `rm`, `delete`, `uninstall` | Remove from `nite.json` and `node_modules`. |
 | `nite list` | `ls` | Direct packages with their ranges and installed versions; `--all` adds transitive ones. |

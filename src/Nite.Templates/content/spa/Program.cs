@@ -1,3 +1,4 @@
+using NITE_NAMESPACE;
 using Nite;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,7 +9,8 @@ var app = builder.Build();
 // Development: compiles Client/ on request with hot updates. Production: caches hashed bundles for good.
 app.UseNite();
 
-app.MapGet("/api/hello", () => new { message = "Hello from ASP.NET Core", time = DateTimeOffset.Now });
+// DateOnly binds from the query string: /api/moon?date=2026-12-13. A bad date is a 400.
+app.MapGet("/api/moon", (DateOnly? date) => MoonPhase.On(date ?? DateOnly.FromDateTime(DateTime.Now)));
 
 app.MapStaticAssets();
 

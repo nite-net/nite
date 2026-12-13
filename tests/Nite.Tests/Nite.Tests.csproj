@@ -27,6 +27,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The starter page's moon maths, compiled as it ships: NITE_NAMESPACE is a valid namespace name. -->
+    <Compile Include="..\..\src\Nite.Templates\content\spa\Moon.cs" Link="Templates\Moon.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Nite\Nite.csproj" />
     <ProjectReference Include="..\..\src\Nite.Cli\Nite.Cli.csproj" />
     <ProjectReference Include="..\..\src\Nite.Diagnostics\Nite.Diagnostics.csproj" />

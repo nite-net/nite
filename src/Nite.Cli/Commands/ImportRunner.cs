@@ -32,7 +32,7 @@ internal static class ImportRunner
         AnsiConsole.MarkupLine($"Creating [bold]{Markup.Escape(name)}[/] in {Markup.Escape(Tooling.Relative(directory))}");
 
         // The host project comes from the SPA template; everything client-side comes from the source.
-        foreach (var (file, content) in ProjectTemplates.For(ProjectTemplates.Spa))
+        foreach (var (file, content) in ProjectTemplates.For(ProjectTemplates.Spa, empty: true))
         {
             if (file == "nite.json" || file.StartsWith("Client/", StringComparison.Ordinal))
             {
